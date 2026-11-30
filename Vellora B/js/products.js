@@ -479,3 +479,52 @@ function findProduct(id) {
 function findCategory(id) {
   return CATEGORIES.find(function (c) { return c.id === id; });
 }
+
+/* =========================================================================
+   7. ADMIN OVERRIDES (admin.html)
+   -------------------------------------------------------------------------
+   The admin panel edits the catalogue without touching this file: it saves
+   its changes to localStorage under "vellora_admin_data" and this block
+   merges them into `products` on every page load, so the storefront always
+   shows the admin's latest prices, names, new products and deletions.
+
+   Shape of the stored data:
+     {
+       overrides: { "belts-01": { name, price, description, tag, featured } },
+       custom:    [ full product objects added in the admin ],
+       deleted:   [ "wallets-03", ... ]   // seed products hidden by admin
+     }
+   ========================================================================= */
+(function applyAdminData() {
+  let data;
+  try {
+    data = JSON.parse(localStorage.getItem('vellora_admin_data'));
+  } catch (e) { return; }
+  if (!data) return;
+
+  const byId = {};
+  products.forEach(function (p) { byId[p.id] = p; });
+
+  // field edits on seed products
+  Object.keys(data.overrides || {}).forEach(function (id) {
+    const p = byId[id];
+    const o = data.overrides[id] || {};
+    if (!p) return;
+    ['name', 'price', 'description', 'tag'].forEach(function (k) {
+      if (o[k] !== undefined) p[k] = o[k];
+    });
+    if (o.featured !== undefined) p.featured = !!o.featured;
+  });
+
+  // products added in the admin panel
+  (data.custom || []).forEach(function (p) {
+    if (p && p.id && !byId[p.id]) products.push(p);
+  });
+
+  // seed products deleted in the admin panel
+  if (Array.isArray(data.deleted) && data.deleted.length) {
+    for (let i = products.length - 1; i >= 0; i--) {
+      if (data.deleted.indexOf(products[i].id) > -1) products.splice(i, 1);
+    }
+  }
+})();

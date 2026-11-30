@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Part 1: the `Cart` object — the shopping cart "database" (localStorage)
    Part 2: cart.html      -> renders rows, qty +, -, remove, totals
-   Part 3: checkout.html  -> validates the order form, shows the success page
+   Part 3: checkout.php  -> validates the order form, shows the success page
    -------------------------------------------------------------------------
    Loaded on EVERY page (before main.js) so the navbar badge always works.
    ========================================================================= */
@@ -110,12 +110,12 @@ function initCartPage() {
       const p = l.product;
       return '' +
         '<div class="cart-row">' +
-          '<a href="product.html?id=' + p.id + '">' +
+          '<a href="product.php?id=' + p.id + '">' +
             '<img class="cart-row__img" src="' + p.images[0] + '" alt="' + p.name + '" loading="lazy">' +
           '</a>' +
           '<div>' +
             '<span class="cart-row__cat">' + p.categoryName + '</span>' +
-            '<div class="cart-row__name"><a href="product.html?id=' + p.id + '">' + p.name + '</a></div>' +
+            '<div class="cart-row__name"><a href="product.php?id=' + p.id + '">' + p.name + '</a></div>' +
             '<div class="muted tabular" style="font-size:13px">' + formatPrice(p.price) + ' each</div>' +
           '</div>' +
           '<div class="qty">' +
@@ -161,11 +161,11 @@ function initCartPage() {
 }
 
 /* =========================================================================
-   checkout.html — order form, validation and the success message
+   checkout.php — order form, validation and the success message
    ========================================================================= */
 function initCheckoutPage() {
   const form = document.getElementById('checkoutForm');
-  if (!form) return;                       // not on checkout.html
+  if (!form) return;                       // not on checkout.php
 
   const area   = document.getElementById('checkoutArea');
   const empty  = document.getElementById('checkoutEmpty');
@@ -246,6 +246,50 @@ function initCheckoutPage() {
     // D) build the success message and clear the cart
     const orderId = 'VLR-' + Date.now().toString(36).toUpperCase().slice(-6);
     const total   = Cart.total();
+    const subtotal = Cart.subtotal();
+    const shipping = Cart.shipping();
+    const itemsCount = Cart.count();
+    const lines = Cart.lines().map(function (l) {
+      return {
+        id: l.product.id,
+        name: l.product.name,
+        price: l.product.price,
+        qty: l.qty,
+        subtotal: l.product.price * l.qty
+      };
+    });
+
+    const payload = {
+      id: orderId,
+      customer_name: name.value.trim(),
+      phone: phone.value.trim(),
+      email: (form.elements['email'] ? form.elements['email'].value.trim() : ''),
+      address: address.value.trim(),
+      city: (form.elements['city'] ? form.elements['city'].value.trim() : 'Dhaka'),
+      note: (form.elements['notes'] ? form.elements['notes'].value.trim() : ''),
+      payment_method: payment.value,
+      subtotal: subtotal,
+      shipping: shipping,
+      total: total,
+      item_count: itemsCount,
+      items: lines
+    };
+
+    // Save order to SQLite backend via PHP OOP API
+    fetch('api.php?action=orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(function (err) {
+      console.error('Failed to save order to API:', err);
+    });
+
+    // Also mirror to localStorage so admin.js / existing local stores keep working seamlessly
+    try {
+      const curOrd = JSON.parse(localStorage.getItem('vellora_orders') || '[]');
+      curOrd.unshift(payload);
+      localStorage.setItem('vellora_orders', JSON.stringify(curOrd));
+    } catch (e) {}
 
     document.getElementById('okId').textContent      = orderId;
     document.getElementById('okName').textContent    = name.value.trim();

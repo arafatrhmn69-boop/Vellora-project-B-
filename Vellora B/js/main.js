@@ -5,7 +5,7 @@
      1. navbar (active link, scroll state, cart badge)
      2. reusable product card + grid renderer
      3. listing logic: search, category filter, sort (products/categories/gym)
-     4. product.html detail page: gallery, qty, add to cart, related items
+     4. product.php detail page: gallery, qty, add to cart, related items
      5. toast, scroll reveal, footer year, newsletter
    Loaded LAST, after products.js and cart.js.
    ========================================================================= */
@@ -16,13 +16,13 @@
 function cardHTML(p) {
   return '' +
     '<article class="p-card reveal">' +
-      '<a class="p-card__media" href="product.html?id=' + p.id + '">' +
+      '<a class="p-card__media" href="product.php?id=' + p.id + '">' +
         (p.tag ? '<span class="p-card__tag">' + p.tag + '</span>' : '') +
         '<img src="' + p.images[0] + '" alt="' + p.name + '" loading="lazy">' +
       '</a>' +
       '<div class="p-card__body">' +
         '<span class="p-card__cat">' + p.categoryName + '</span>' +
-        '<h3 class="p-card__name"><a href="product.html?id=' + p.id + '">' + p.name + '</a></h3>' +
+        '<h3 class="p-card__name"><a href="product.php?id=' + p.id + '">' + p.name + '</a></h3>' +
         '<div class="p-card__meta">' +
           '<span class="price">' + formatPrice(p.price) + '</span>' +
           '<button type="button" class="quick-add" data-add="' + p.id + '">Add</button>' +
@@ -37,12 +37,12 @@ function renderGrid(container, list) {
   observeReveals();
 }
 
-/* Draw a category card (categories.html + homepage) */
+/* Draw a category card (categories.php + homepage) */
 function catCardHTML(c) {
   const count = products.filter(function (p) { return p.category === c.id; }).length;
   const img = (IMAGE_POOL[c.id] || [])[0];
   return '' +
-    '<a class="cat-card reveal" href="products.html?cat=' + c.id + '">' +
+    '<a class="cat-card reveal" href="products.php?cat=' + c.id + '">' +
       '<div class="cat-card__media"><img src="' + img + '" alt="' + c.name + '" loading="lazy"></div>' +
       '<span class="cat-card__no">' + c.no + '</span>' +
       '<div class="cat-card__body">' +
@@ -102,12 +102,12 @@ function updateCartBadge() {
 
 function initNav() {
   // highlight the link of the page we are on
-  const here = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  const here = (location.pathname.split('/').pop() || 'index.php').toLowerCase();
   document.querySelectorAll('[data-nav]').forEach(function (a) {
     const target = a.dataset.nav;
     const active = target === here ||
-      (target === 'categories.html' && here === 'categories.html') ||
-      (target === 'products.html' && (here === 'product.html' || here === 'products.html'));
+      (target === 'categories.php' && here === 'categories.php') ||
+      (target === 'products.php' && (here === 'product.php' || here === 'products.php'));
     a.classList.toggle('active', active);
   });
 
@@ -121,13 +121,13 @@ function initNav() {
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 
-  // navbar search box -> products.html?q=...
+  // navbar search box -> products.php?q=...
   const navSearch = document.getElementById('navSearch');
   if (navSearch) {
     navSearch.addEventListener('submit', function (e) {
       e.preventDefault();
       const q = navSearch.querySelector('input').value.trim();
-      location.href = 'products.html' + (q ? '?q=' + encodeURIComponent(q) : '');
+      location.href = 'products.php' + (q ? '?q=' + encodeURIComponent(q) : '');
     });
   }
 
@@ -141,7 +141,7 @@ function initHome() {
   if (indexStrip) {
     // build the drifting contents strip (duplicated once for a seamless loop)
     const one = CATEGORIES.map(function (c) {
-      return '<a class="marquee__item" href="products.html?cat=' + c.id + '">' +
+      return '<a class="marquee__item" href="products.php?cat=' + c.id + '">' +
              '<span class="marquee__no">' + c.no + '</span>' + c.name + '</a>';
     }).join('');
     indexStrip.innerHTML = one + one;
@@ -166,12 +166,21 @@ function initHome() {
   const news = document.getElementById('newsletterForm');
   if (news) news.addEventListener('submit', function (e) {
     e.preventDefault();
+    const emailInput = news.querySelector('input[type="email"]');
+    const emailVal = emailInput ? emailInput.value : '';
+    if (emailVal) {
+      fetch('api.php?action=newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailVal })
+      }).catch(function () {});
+    }
     news.reset();
     showToast('Thank you — you are on the <b>Vellora</b> list.');
   });
 }
 
-/* ---------- 6. categories.html ---------------------------------------- */
+/* ---------- 6. categories.php ---------------------------------------- */
 function initCategoriesPage() {
   const box = document.getElementById('catGrid');
   if (!box) return;
@@ -192,7 +201,7 @@ function initCategoriesPage() {
   paint();
 }
 
-/* ---------- 7. products.html (+ gym.html) ------------------------------ */
+/* ---------- 7. products.php (+ gym.php) ------------------------------ */
 function initListingPage(options) {
   const box = document.getElementById('grid');
   if (!box) return;
@@ -206,7 +215,7 @@ function initListingPage(options) {
   let query      = params.get('q') || '';
   let sort       = 'featured';
 
-  // --- chips (categories, or gym sub-groups on gym.html) ---
+  // --- chips (categories, or gym sub-groups on gym.php) ---
   const chipBox = document.getElementById('chips');
   if (chipBox) {
     const chips = isGym
@@ -278,7 +287,7 @@ function initListingPage(options) {
   paint();
 }
 
-/* ---------- 8. product.html ------------------------------------------- */
+/* ---------- 8. product.php ------------------------------------------- */
 function initProductPage() {
   const plate = document.getElementById('pdPlate');
   if (!plate) return;
@@ -321,7 +330,7 @@ function initProductPage() {
 
   // --- text blocks ---
   document.getElementById('pdCat').textContent = product.categoryName;
-  document.getElementById('pdCat').href = 'products.html?cat=' + product.category;
+  document.getElementById('pdCat').href = 'products.php?cat=' + product.category;
   document.getElementById('pdName').textContent = product.name;
   document.getElementById('pdDesc').textContent = product.description;
   document.getElementById('pdPrice').textContent = formatPrice(product.price);
@@ -332,7 +341,7 @@ function initProductPage() {
 
   // breadcrumb
   document.getElementById('pdCrumb').textContent = product.categoryName;
-  document.getElementById('pdCrumb').href = 'products.html?cat=' + product.category;
+  document.getElementById('pdCrumb').href = 'products.php?cat=' + product.category;
 
   // --- specification table ---
   document.getElementById('pdSpecs').innerHTML = product.specs.map(function (row) {
@@ -353,7 +362,7 @@ function initProductPage() {
 
   document.getElementById('pdOrder').addEventListener('click', function () {
     Cart.add(product.id, qty);
-    location.href = 'checkout.html';
+    location.href = 'checkout.php';
   });
 
   // --- related products (same department, not this one) ---

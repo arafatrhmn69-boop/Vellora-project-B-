@@ -385,6 +385,12 @@
       toast('Added · ' + name);
     }
 
+    fetch('api.php?action=products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editingId ? Object.assign({ id: editingId }, payload) : payload)
+    }).catch(() => {});
+
     renderProducts();
     renderDashboard();
     closeDrawer();
@@ -412,6 +418,9 @@
       const i = products.findIndex(x => x.id === id);
       if (i > -1) products.splice(i, 1);
     }
+    fetch('api.php?action=products&id=' + encodeURIComponent(id), {
+      method: 'DELETE'
+    }).catch(() => {});
     renderProducts();
     renderDashboard();
     toast('Removed · ' + p.name);
@@ -452,7 +461,7 @@
 
     grid.querySelectorAll('[data-view-cat]').forEach(b =>
       b.addEventListener('click', () => {
-        window.open('products.html?cat=' + encodeURIComponent(b.dataset.viewCat), '_blank');
+        window.open('products.php?cat=' + encodeURIComponent(b.dataset.viewCat), '_blank');
       }));
 
     const count = document.getElementById('navCatCount');
@@ -460,7 +469,37 @@
   }
 
   /* ---------- orders ------------------------------------------------------ */
+  let serverOrdersLoaded = false;
+  function syncOrdersFromApi() {
+    fetch('api.php?action=orders')
+      .then(r => r.json())
+      .then(d => {
+        if (d.ok && Array.isArray(d.orders)) {
+          const apiOrders = d.orders.map(o => ({
+            id: o.id,
+            customer: o.customer_name,
+            date: o.created_at ? o.created_at.slice(0, 16) : '',
+            total: Number(o.total || 0),
+            status: o.status || 'new',
+            items: (o.items || []).map(i => ({
+              name: i.product_name,
+              qty: Number(i.qty || 1),
+              price: Number(i.price || 0)
+            }))
+          }));
+          localStorage.setItem(ORD_KEY, JSON.stringify(apiOrders));
+          renderOrders();
+          renderDashboard();
+        }
+      })
+      .catch(() => {});
+  }
+
   function readOrders() {
+    if (!serverOrdersLoaded) {
+      serverOrdersLoaded = true;
+      syncOrdersFromApi();
+    }
     try {
       const raw = JSON.parse(localStorage.getItem(ORD_KEY));
       if (Array.isArray(raw) && raw.length) return raw;
@@ -522,6 +561,11 @@
     const i = STATUS_FLOW.indexOf(o.status || 'new');
     o.status = STATUS_FLOW[(i + 1) % STATUS_FLOW.length];
     try { localStorage.setItem(ORD_KEY, JSON.stringify(orders)); } catch (e) {}
+    fetch('api.php?action=orders/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, status: o.status })
+    }).catch(() => {});
     renderOrders();
     renderDashboard();
     toast('#' + id + ' · ' + o.status);
@@ -530,6 +574,7 @@
   const seedBtn = document.getElementById('seedOrders');
   if (seedBtn) seedBtn.addEventListener('click', () => {
     try { localStorage.setItem(ORD_KEY, JSON.stringify(demoOrders())); } catch (e) {}
+    fetch('api.php?action=orders/seed', { method: 'POST' }).catch(() => {});
     renderOrders(); renderDashboard();
     toast('Sample orders loaded');
   });
@@ -538,6 +583,7 @@
   if (clearOrdersBtn) clearOrdersBtn.addEventListener('click', () => {
     if (!confirm('Clear all orders from this browser?')) return;
     try { localStorage.setItem(ORD_KEY, '[]'); } catch (e) {}
+    fetch('api.php?action=orders', { method: 'DELETE' }).catch(() => {});
     renderOrders(); renderDashboard();
     toast('Orders cleared');
   });
@@ -638,8 +684,10 @@
     Store.reset();
     localStorage.removeItem(ORD_KEY);
     localStorage.removeItem('vellora_default_theme');
-    toast('Reset — reloading');
-    setTimeout(() => location.reload(), 700);
+    fetch('api.php?action=reset', { method: 'POST' }).finally(() => {
+      toast('Reset — reloading');
+      setTimeout(() => location.reload(), 700);
+    });
   });
 
   const restoreBtn = document.getElementById('restoreCatalogue');
